@@ -43,18 +43,30 @@ jobs:
       # 3. Prepare Maven cache
       - name: Prepare Maven cache
         run: |
-          mkdir -p "$HOME/.m2/repository"
+          set -e
 
-          echo "Runner HOME=$HOME"
-          echo "Maven cache=$HOME/.m2/repository"
+          HOST_HOME="$(getent passwd "$(id -u)" | cut -d: -f6)"
+
+          mkdir -p "$HOST_HOME/.m2/repository"
+
+          echo "Runner user: $(whoami)"
+          echo "Runner HOME: $HOME"
+          echo "Maven cache: $HOST_HOME/.m2/repository"
 
       # 4. Build Spring Boot application
       - name: Build Spring Boot application
         run: |
+          set -e
+
+          HOST_HOME="$(getent passwd "$(id -u)" | cut -d: -f6)"
+
+          mkdir -p "$HOST_HOME/.m2/repository"
+
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             -e HOME=/tmp \
-            -v "$HOME/.m2:/tmp/m2" \
+            -e MAVEN_CONFIG=/tmp/m2 \
+            -v "$HOST_HOME/.m2:/tmp/m2" \
             -v "$GITHUB_WORKSPACE/$BACKEND_DIR:/app" \
             -w /app \
             maven:3.9-eclipse-temurin-21 \
@@ -63,6 +75,8 @@ jobs:
       # 5. Build Docker image
       - name: Build Docker image
         run: |
+          set -e
+
           IMAGE_TAG="${GITHUB_SHA::12}"
 
           docker build \
@@ -114,11 +128,9 @@ jobs:
         run: |
           echo "Checking backend service..."
 
-          kubectl get pods -l app=testmobile-backend
-
           curl --fail --max-time 15 http://localhost:30081/ || {
-            echo "WARNING: Backend root endpoint did not respond successfully."
-            echo "Check Kubernetes service and application logs."
+            echo "Backend health check failed."
+            kubectl logs deployment/testmobile-backend --tail=100
             exit 1
           }
 
