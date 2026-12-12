@@ -1,0 +1,91 @@
+
+name: Backend CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/android/testmobile-backend/**'
+      - '.github/workflows/backend-cicd.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-deployment
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build and Deploy Backend
+    runs-on: self-hosted
+
+    env:
+      BACKEND_DIR: mobile/android/testmobile-backend
+      IMAGE_NAME: testmobile-backend
+      REGISTRY_HOST: localhost:5111
+      REGISTRY_K8S: k3d-myregistry.localhost:5000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify tools
+        run: |
+          docker version
+          kubectl version --client
+          kubectl get nodes
+
+      - name: Build Spring Boot application
+        run: |
+          mkdir -p "$HOME/.m2"
+
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -v "$HOME/.m2:/tmp/m2" \
+            -e MAVEN_CONFIG=/tmp/m2 \
+            -v "$GITHUB_WORKSPACE/$BACKEND_DIR:/app" \
+            -w /app \
+            maven:3.9-eclipse-temurin-21 \
+            mvn clean verify
+
+      - name: Build Docker image
+        run: |
+          IMAGE_TAG="${GITHUB_SHA::12}"
+
+          docker build \
+            -t "$REGISTRY_HOST/$IMAGE_NAME:$IMAGE_TAG" \
+            "$BACKEND_DIR"
+
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+
+      - name: Push Docker image
+        run: |
+          docker push \
+            "$REGISTRY_HOST/$IMAGE_NAME:$IMAGE_TAG"
+
+      - name: Verify image in registry
+        run: |
+          curl --fail \
+            "http://localhost:5111/v2/$IMAGE_NAME/tags/list"
+
+      - name: Deploy to Kubernetes
+        run: |
+          kubectl set image \
+            deployment/testmobile-backend \
+            testmobile-backend="$REGISTRY_K8S/$IMAGE_NAME:$IMAGE_TAG"
+
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status \
+            deployment/testmobile-backend \
+            --timeout=180s
+
+      - name: Verify deployment
+        run: |
+          kubectl get deployment testmobile-backend
+          kubectl get pods -l app=testmobile-backend
+          kubectl get svc testmobile-backend
