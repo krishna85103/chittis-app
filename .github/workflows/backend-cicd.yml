@@ -35,10 +35,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Verify tools
+      # 2. Verify required tools
       - name: Verify tools
         run: |
           set -e
+
           docker version
           kubectl version --client
           kubectl get nodes
@@ -81,7 +82,7 @@ jobs:
 
           echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
 
-          echo "Building image: $IMAGE_NAME:$IMAGE_TAG"
+          echo "Image tag: $IMAGE_TAG"
 
       # 6. Build Docker image
       - name: Build Docker image
@@ -105,6 +106,8 @@ jobs:
         run: |
           set -e
 
+          echo "Checking registry..."
+
           curl --fail \
             "http://localhost:5111/v2/$IMAGE_NAME/tags/list"
 
@@ -125,28 +128,57 @@ jobs:
             deployment/testmobile-backend \
             testmobile-backend="$REGISTRY_K8S/$IMAGE_NAME:$IMAGE_TAG"
 
-          echo "Updated backend image:"
+          echo "New image:"
           kubectl get deployment testmobile-backend \
             -o jsonpath='{.spec.template.spec.containers[?(@.name=="testmobile-backend")].image}'
 
           echo
 
-      # 11. Wait for rollout
-      - name: Wait for rollout
+      # 11. Wait for rollout and automatically rollback on failure
+      - name: Wait for rollout with automatic rollback
         run: |
-          set -e
+          set +e
+
+          echo "Waiting for Kubernetes rollout..."
 
           kubectl rollout status \
             deployment/testmobile-backend \
             --timeout=300s
+
+          ROLLOUT_STATUS=$?
+
+          if [ "$ROLLOUT_STATUS" -ne 0 ]; then
+
+            echo "Deployment failed!"
+            echo "Rolling back to previous version..."
+
+            kubectl rollout undo deployment/testmobile-backend
+
+            kubectl rollout status \
+              deployment/testmobile-backend \
+              --timeout=300s
+
+            if [ $? -ne 0 ]; then
+              echo "WARNING: Rollback also failed!"
+              kubectl get pods -l app=testmobile-backend
+              kubectl describe deployment testmobile-backend
+            fi
+
+            exit 1
+          fi
+
+          echo "Deployment successful!"
 
       # 12. Verify deployment
       - name: Verify deployment
         run: |
           set -e
 
-          echo "Deployment:"
+          echo "Deployment status:"
           kubectl get deployment testmobile-backend
+
+          echo "ReplicaSets:"
+          kubectl get replicasets -l app=testmobile-backend
 
           echo "Pods:"
           kubectl get pods -l app=testmobile-backend -o wide
@@ -159,7 +191,7 @@ jobs:
         run: |
           set -e
 
-          echo "Waiting for backend pod..."
+          echo "Waiting for backend readiness..."
 
           kubectl wait \
             --for=condition=Ready \
@@ -167,7 +199,7 @@ jobs:
             -l app=testmobile-backend \
             --timeout=180s
 
-          echo "Backend health endpoint:"
+          echo "Checking backend health endpoint..."
 
           curl --fail \
             --retry 5 \
@@ -176,4 +208,24 @@ jobs:
             http://localhost:30081/health
 
           echo
-          echo "Backend deployment successful!"
+          echo "Backend health check successful!"
+
+      # 14. Deployment summary
+      - name: Deployment summary
+        if: success()
+        run: |
+          echo "================================"
+          echo "BACKEND DEPLOYMENT SUCCESSFUL"
+          echo "================================"
+
+          echo "Image:"
+          echo "$REGISTRY_K8S/$IMAGE_NAME:$IMAGE_TAG"
+
+          echo "Deployment:"
+          kubectl get deployment testmobile-backend
+
+          echo "Pods:"
+          kubectl get pods -l app=testmobile-backend
+
+          echo "Health:"
+          curl --fail http://localhost:30081/health
