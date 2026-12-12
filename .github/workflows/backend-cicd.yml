@@ -98,12 +98,12 @@ jobs:
           curl --fail \
             "http://localhost:5111/v2/$IMAGE_NAME/tags/list"
 
-      # 8. Apply Kubernetes deployment configuration
-      - name: Apply Kubernetes manifests
+       # 8. Deploy updated image to Kubernetes
+      - name: Deploy to Kubernetes
         run: |
-          kubectl apply \
-            -f "$BACKEND_DIR/k8s/backend-deployment.yaml"
-
+          kubectl set image \
+            deployment/testmobile-backend \
+            testmobile-backend="$REGISTRY_K8S/$IMAGE_NAME:$IMAGE_TAG"
       # 9. Deploy updated image
       - name: Deploy updated backend image
         run: |
