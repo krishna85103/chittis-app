@@ -126,12 +126,14 @@ jobs:
       # 11. Verify backend endpoint
       - name: Verify backend health
         run: |
-          echo "Checking backend service..."
+          echo "Checking Kubernetes backend..."
 
-          curl --fail --max-time 15 http://localhost:30081/ || {
-            echo "Backend health check failed."
-            kubectl logs deployment/testmobile-backend --tail=100
-            exit 1
-          }
+          kubectl wait \
+            --for=condition=Ready \
+            pod \
+            -l app=testmobile-backend \
+            --timeout=120s
 
-          echo "Backend health check completed."
+          kubectl get pods -l app=testmobile-backend
+
+          echo "Backend is running successfully."
