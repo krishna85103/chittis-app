@@ -1,4 +1,3 @@
-
 name: Backend CI/CD
 
 on:
@@ -54,6 +53,7 @@ jobs:
           mkdir -p "$HOST_HOME/.m2/repository"
 
           echo "Runner user: $(whoami)"
+          echo "Runner HOME: $HOME"
           echo "Maven cache: $HOST_HOME/.m2/repository"
 
       # 4. Build Spring Boot application
@@ -62,6 +62,8 @@ jobs:
           set -e
 
           HOST_HOME="$(getent passwd "$(id -u)" | cut -d: -f6)"
+
+          mkdir -p "$HOST_HOME/.m2/repository"
 
           docker run --rm \
             --user "$(id -u):$(id -g)" \
@@ -73,27 +75,20 @@ jobs:
             maven:3.9-eclipse-temurin-21 \
             mvn -Dmaven.repo.local=/tmp/m2/repository clean verify
 
-      # 5. Generate image tag
-      - name: Generate image tag
+      # 5. Build Docker image
+      - name: Build Docker image
         run: |
           set -e
 
           IMAGE_TAG="${GITHUB_SHA::12}"
 
-          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
-
-          echo "Image tag: $IMAGE_TAG"
-
-      # 6. Build Docker image
-      - name: Build Docker image
-        run: |
-          set -e
-
           docker build \
             -t "$REGISTRY_HOST/$IMAGE_NAME:$IMAGE_TAG" \
             "$BACKEND_DIR"
 
-      # 7. Push Docker image
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+
+      # 6. Push Docker image
       - name: Push Docker image
         run: |
           set -e
@@ -101,17 +96,15 @@ jobs:
           docker push \
             "$REGISTRY_HOST/$IMAGE_NAME:$IMAGE_TAG"
 
-      # 8. Verify image in registry
+      # 7. Verify image in registry
       - name: Verify image in registry
         run: |
           set -e
 
-          echo "Checking registry..."
-
           curl --fail \
             "http://localhost:5111/v2/$IMAGE_NAME/tags/list"
 
-      # 9. Apply Kubernetes manifests
+      # 8. Apply Kubernetes manifests
       - name: Apply Kubernetes manifests
         run: |
           set -e
@@ -119,7 +112,7 @@ jobs:
           kubectl apply \
             -f "$BACKEND_DIR/k8s/backend-deployment.yaml"
 
-      # 10. Update backend image
+      # 9. Deploy updated image
       - name: Deploy updated backend image
         run: |
           set -e
@@ -128,48 +121,18 @@ jobs:
             deployment/testmobile-backend \
             testmobile-backend="$REGISTRY_K8S/$IMAGE_NAME:$IMAGE_TAG"
 
-          echo "New image:"
-          kubectl get deployment testmobile-backend \
-            -o jsonpath='{.spec.template.spec.containers[?(@.name=="testmobile-backend")].image}'
-
-          echo
-
-      # 11. Wait for rollout and automatically rollback on failure
-      - name: Wait for rollout with automatic rollback
+      # 10. Wait for rollout
+      - name: Wait for rollout
         run: |
-          set +e
+          set -e
 
-          echo "Waiting for Kubernetes rollout..."
+          echo "Waiting for backend rollout..."
 
           kubectl rollout status \
             deployment/testmobile-backend \
             --timeout=300s
 
-          ROLLOUT_STATUS=$?
-
-          if [ "$ROLLOUT_STATUS" -ne 0 ]; then
-
-            echo "Deployment failed!"
-            echo "Rolling back to previous version..."
-
-            kubectl rollout undo deployment/testmobile-backend
-
-            kubectl rollout status \
-              deployment/testmobile-backend \
-              --timeout=300s
-
-            if [ $? -ne 0 ]; then
-              echo "WARNING: Rollback also failed!"
-              kubectl get pods -l app=testmobile-backend
-              kubectl describe deployment testmobile-backend
-            fi
-
-            exit 1
-          fi
-
-          echo "Deployment successful!"
-
-      # 12. Verify deployment
+      # 11. Verify deployment
       - name: Verify deployment
         run: |
           set -e
@@ -177,27 +140,22 @@ jobs:
           echo "Deployment status:"
           kubectl get deployment testmobile-backend
 
-          echo "ReplicaSets:"
-          kubectl get replicasets -l app=testmobile-backend
-
-          echo "Pods:"
+          echo "Running pods:"
           kubectl get pods -l app=testmobile-backend -o wide
 
-          echo "Service:"
+          echo "Backend service:"
           kubectl get svc testmobile-backend
 
-      # 13. Verify backend readiness
-      - name: Verify backend readiness
+      # 12. Verify backend health
+      - name: Verify backend health
         run: |
           set -e
 
-          echo "Waiting for backend readiness..."
+          echo "Checking backend deployment..."
 
-          kubectl wait \
-            --for=condition=Ready \
-            pod \
-            -l app=testmobile-backend \
-            --timeout=180s
+          kubectl get deployment testmobile-backend
+
+          kubectl get pods -l app=testmobile-backend
 
           echo "Checking backend health endpoint..."
 
@@ -207,25 +165,5 @@ jobs:
             --max-time 15 \
             http://localhost:30081/health
 
-          echo
-          echo "Backend health check successful!"
-
-      # 14. Deployment summary
-      - name: Deployment summary
-        if: success()
-        run: |
-          echo "================================"
-          echo "BACKEND DEPLOYMENT SUCCESSFUL"
-          echo "================================"
-
-          echo "Image:"
-          echo "$REGISTRY_K8S/$IMAGE_NAME:$IMAGE_TAG"
-
-          echo "Deployment:"
-          kubectl get deployment testmobile-backend
-
-          echo "Pods:"
-          kubectl get pods -l app=testmobile-backend
-
-          echo "Health:"
-          curl --fail http://localhost:30081/health
+          echo ""
+          echo "Backend deployment successful!"
