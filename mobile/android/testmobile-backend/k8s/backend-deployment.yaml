@@ -1,3 +1,4 @@
+
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -60,8 +61,8 @@ spec:
         # Copy uploads from image into persistent storage
         # -------------------------------------------------------
         - name: initialize-uploads
-          image: testmobile-backend:16
-          imagePullPolicy: Never
+          image: k3d-myregistry.localhost:5000/testmobile-backend:test-ci
+          imagePullPolicy: IfNotPresent
 
           command:
             - sh
@@ -89,19 +90,22 @@ spec:
               mountPath: /persistent
 
       # ---------------------------------------------------------
-      # Backend
+      # Backend application
       # ---------------------------------------------------------
       containers:
 
         - name: testmobile-backend
-          image: testmobile-backend:16
-          imagePullPolicy: Never
+          image: k3d-myregistry.localhost:5000/testmobile-backend:test-ci
+          imagePullPolicy: IfNotPresent
 
           ports:
             - name: http
               containerPort: 8081
               protocol: TCP
 
+          # -----------------------------------------------------
+          # Database configuration
+          # -----------------------------------------------------
           env:
 
             - name: SPRING_DATASOURCE_URL
@@ -127,26 +131,40 @@ spec:
               mountPath: /app/uploads
 
           # -----------------------------------------------------
-          # Health checks
+          # Startup probe
           # -----------------------------------------------------
-          readinessProbe:
-            tcpSocket:
+          startupProbe:
+            httpGet:
+              path: /health
               port: 8081
-            initialDelaySeconds: 10
             periodSeconds: 5
             timeoutSeconds: 3
-            failureThreshold: 6
+            failureThreshold: 30
 
-          livenessProbe:
-            tcpSocket:
+          # -----------------------------------------------------
+          # Readiness probe
+          # -----------------------------------------------------
+          readinessProbe:
+            httpGet:
+              path: /health
               port: 8081
-            initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
 
+          # -----------------------------------------------------
+          # Liveness probe
+          # -----------------------------------------------------
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+
       # ---------------------------------------------------------
-      # Volumes
+      # Persistent volumes
       # ---------------------------------------------------------
       volumes:
 
