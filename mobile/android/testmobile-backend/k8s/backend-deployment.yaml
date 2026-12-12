@@ -58,7 +58,7 @@ spec:
               echo "PostgreSQL is ready!"
 
         # -------------------------------------------------------
-        # Copy uploads from image into persistent storage
+        # Initialize persistent uploads
         # -------------------------------------------------------
         - name: initialize-uploads
           image: k3d-myregistry.localhost:5000/testmobile-backend:test-ci
@@ -135,8 +135,9 @@ spec:
           # -----------------------------------------------------
           startupProbe:
             httpGet:
-              path: /health
+              path: /actuator/health/liveness
               port: 8081
+              scheme: HTTP
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 30
@@ -146,19 +147,22 @@ spec:
           # -----------------------------------------------------
           readinessProbe:
             httpGet:
-              path: /health
+              path: /actuator/health/readiness
               port: 8081
+              scheme: HTTP
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
+            successThreshold: 1
 
           # -----------------------------------------------------
           # Liveness probe
           # -----------------------------------------------------
           livenessProbe:
             httpGet:
-              path: /health
+              path: /actuator/health/liveness
               port: 8081
+              scheme: HTTP
             periodSeconds: 20
             timeoutSeconds: 3
             failureThreshold: 3

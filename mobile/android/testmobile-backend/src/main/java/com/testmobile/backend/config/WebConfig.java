@@ -17,5 +17,11 @@ public class WebConfig implements WebMvcConfigurer {
         ).addResourceLocations(
                 "file:uploads/food/"
         );
+
+        registry.addResourceHandler(
+                "/uploads/splash/**"
+        ).addResourceLocations(
+                "file:uploads/splash/"
+        );
     }
 }

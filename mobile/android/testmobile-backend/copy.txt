@@ -1,0 +1,24 @@
+1. Clean unused ML/test workloads
+             ↓
+2. Fix kubectl/k3s version mismatch
+             ↓
+3. Harden Dockerfile
+             ↓
+4. Harden Spring Boot Deployment
+             ↓
+5. Change Backend NodePort → ClusterIP
+             ↓
+6. Configure Traefik Ingress
+             ↓
+7. Add HTTPS/TLS
+             ↓
+8. Add NetworkPolicies
+             ↓
+9. Harden PostgreSQL
+             ↓
+10. Add backups
+             ↓
+11. Add monitoring/security scanning
+             ↓
+12. Security testing
+13.complete
