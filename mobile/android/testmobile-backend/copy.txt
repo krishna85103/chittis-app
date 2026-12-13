@@ -21,4 +21,4 @@
 11. Add monitoring/security scanning
              ↓
 12. Security testing
-13.complete
+13.completed
