@@ -6,7 +6,7 @@ class AuthService {
   final String baseUrl;
 
   AuthService({
-    this.baseUrl = 'https://eminem-gdp-signing-validation.trycloudflare.com' ,
+    this.baseUrl = 'https://serial-arab-programming-barn.trycloudflare.com',
   });
 
   // ==========================================

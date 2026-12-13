@@ -4,7 +4,7 @@ class ApiConfig {
   // =========================================================
 
   static const String baseUrl =
-      'https://eminem-gdp-signing-validation.trycloudflare.com';
+      'https://machinery-stunning-foods-opposition.trycloudflare.com';
 
   // =========================================================
   // HEALTH
@@ -68,4 +68,11 @@ class ApiConfig {
 
   static const String adminOrdersUrl =
       '$baseUrl/api/admin/orders';
+
+  // =========================================================
+  // SPLASH SCREEN
+  // =========================================================
+
+  static const String splashUrl =
+      '$baseUrl/api/splash';
 }

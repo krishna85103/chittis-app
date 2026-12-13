@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/login_page.dart';
+import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -15,7 +15,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.theme,
-      home: const LoginPage(),
+      home: const SplashScreen(),
     );
   }
 }

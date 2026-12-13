@@ -1,6 +1,6 @@
 class ApiConfig {
   static const String baseUrl =
-       'https://fuel-chelsea-wires-controversial.trycloudflare.com';
+       'https://strange-morgan-cooperation-duplicate.trycloudflare.com';
 
   static const String healthUrl =
       '$baseUrl/api/health';
