@@ -4,7 +4,7 @@ class ApiConfig {
   // =========================================================
 
   static const String baseUrl =
-      'https://machinery-stunning-foods-opposition.trycloudflare.com';
+      'https://coral-juan-big-management.trycloudflare.com';
 
   // =========================================================
   // HEALTH
