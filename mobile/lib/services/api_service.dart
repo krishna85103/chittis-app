@@ -71,7 +71,7 @@ class ApiService {
   // ============================================================
 
   static const String _rawBaseUrl =
-      'https://coral-juan-big-management.trycloudflare.com';
+      'https://cafe-cars-surgery-touring.trycloudflare.com';
 
   static String get baseUrl => _rawBaseUrl.trim();
 
