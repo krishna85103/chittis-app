@@ -4,7 +4,7 @@ class ApiConfig {
   // =========================================================
 
   static const String baseUrl =
-      'https://cafe-cars-surgery-touring.trycloudflare.com';
+      'https://fibre-magnificent-pichunter-diameter.trycloudflare.com';
 
   // =========================================================
   // HEALTH
