@@ -71,7 +71,7 @@ class ApiService {
   // ============================================================
 
   static const String _rawBaseUrl =
-      'https://boss-execute-banner-amended.trycloudflare.com';
+      'https://pst-tiny-hub-patricia.trycloudflare.com';
 
   static String get baseUrl => _rawBaseUrl.trim();
 
